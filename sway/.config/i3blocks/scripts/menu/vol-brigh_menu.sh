@@ -325,7 +325,7 @@ draw() {
   # Bottom rounded box with help
   printf "${C_BOX}╭──────────────────────────────────────╮${C_RESET}\n"
   printf "${C_BOX}│${C_RESET}${C_HELP}  ↑↓ select   ← decrease   → increase  ${C_BOX}│${C_RESET}\n"
-  printf "${C_BOX}│${C_RESET}${C_HELP}  0 solid → 95% transparent           ${C_BOX}│${C_RESET}\n"
+  printf "${C_BOX}│${C_RESET}${C_HELP}  0 solid → 95%% transparent           ${C_BOX}│${C_RESET}\n"
   printf "${C_BOX}│${C_RESET}${C_HELP}  Space night  Home min  End max      ${C_BOX}│${C_RESET}\n"
   printf "${C_BOX}│${C_RESET}${C_HELP}  q quit                              ${C_BOX}│${C_RESET}\n"
   printf "${C_BOX}╰──────────────────────────────────────╯${C_RESET}\n"

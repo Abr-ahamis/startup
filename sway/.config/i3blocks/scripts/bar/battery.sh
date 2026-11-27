@@ -1,14 +1,6 @@
 #!/usr/bin/env bash
 set -u
 
-# The C++ monitor provides the same compact status line and handles hardware
-# with multiple supplies. Keep the sysfs implementation below as a fallback
-# for installations where the monitor was not built.
-neo_battery_monitor="${HOME:?}/.local/bin/neo-battery-monitor"
-if [[ -x "$neo_battery_monitor" ]]; then
-  exec "$neo_battery_monitor" --status
-fi
-
 source "$(dirname "$0")/colors.sh"
 
 # =========================

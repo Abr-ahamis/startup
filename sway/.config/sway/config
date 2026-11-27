@@ -86,34 +86,35 @@ bindsym $mod+Return exec $term
 bindsym $mod+Alt+Return exec $term2
 bindsym $mod+Shift+Return exec $browser
 bindsym $mod+Shift+f exec $filemanager
-bindsym $mod+Shift+t exec ~/.local/bin/system-monitor.sh
+bindsym $mod+Shift+t exec /opt/Telegram/./Telegram
 bindsym $mod+Shift+n exec $launcher neovim
 bindsym Alt+Shift+m exec $editor
+# 13. Screenshot & capture
 bindsym Alt+Shift+S exec $screenshot
-bindsym Print exec $screenshot
+bindsym Ctrl+Shift+S exec $screenshot
 bindsym $mod+Shift+c exec $launcher code
 bindsym $mod+Shift+o exec $launcher obsidian
-bindsym $mod+Shift+g exec $launcher telegram
 bindsym $mod+Shift+slash exec $launcher keepassxc
 
-# Existing utility menus
+# 09. System & power controls
 bindsym Ctrl+Alt+r reload
 bindsym Ctrl+Alt+e exec ~/.local/bin/logout-session.sh
 bindsym $mod+Ctrl+l exec ~/.local/bin/lock-screen.sh
 bindsym $mod+Ctrl+p exec bash -lc "$HOME/.config/sway/scripts/power-menu.sh;"
+
+# 10. Network & hardware menus
 bindsym $mod+Ctrl+n exec foot bash -lc "$HOME/.config/i3blocks/scripts/menu/wifi_menu.sh; exec bash"
 bindsym $mod+Ctrl+b exec foot bash -lc "$HOME/.config/i3blocks/scripts/menu/bt_menu.sh; exec bash"
 bindsym $mod+Ctrl+a exec foot bash -lc "$HOME/.config/i3blocks/scripts/menu/vol-brigh_menu.sh; exec bash"
 
-# System controls
+# Additional system controls
 bindsym Ctrl+Alt+Shift+p exec foot bash -lc "$HOME/.config/i3blocks/scripts/menu/power_menu.sh; exec bash"
 bindsym Ctrl+Alt+t exec ~/.local/bin/system-monitor.sh
-bindsym Ctrl+Alt+c exec $screenshot
 bindsym Ctrl+Alt+Shift+Delete exec swaymsg 'output * dpms off'
 bindsym Ctrl+Alt+n exec $night_light
 bindsym Ctrl+Alt+Delete exec $close_all
 
-# Notifications and clipboard
+# 11. Notifications & clipboard
 bindsym Ctrl+Alt+comma exec dunstctl close
 bindsym Ctrl+Alt+Shift+comma exec dunstctl close-all
 bindsym Ctrl+Alt+period exec dunstctl set-paused toggle
@@ -126,18 +127,20 @@ bindsym Ctrl+Shift+Mod4+s exec systemctl suspend
 # Graphical authentication prompts for pkexec actions (for example Bluetooth).
 exec_always --no-startup-id ~/.local/bin/polkit-agent.sh
 
-# Window and layout controls
+# 02. Window management
 bindsym $mod+w kill
 bindsym $mod+q kill
 bindsym $mod+f fullscreen toggle
 bindsym $mod+t floating toggle
 bindsym $mod+o floating toggle, sticky toggle
 bindsym $mod+a focus parent
-bindsym $mod+j layout toggle split
-bindsym $mod+l layout toggle all
-bindsym $mod+Alt+l layout toggle all
 
-# Focus and moving
+# 04. Layout management
+bindsym $mod+j layout toggle split
+bindsym $mod+l layout toggle splith splitv tabbed stacking
+bindsym $mod+Alt+l layout toggle stacking tabbed splitv splith
+
+# 03. Window navigation
 bindsym $mod+Left  focus left
 bindsym $mod+Down  focus down
 bindsym $mod+Up    focus up
@@ -147,14 +150,13 @@ bindsym $mod+Shift+Left  move left
 bindsym $mod+Shift+Down  move down
 bindsym $mod+Shift+Up    move up
 bindsym $mod+Shift+Right move right
+# 08. Monitor management: move focused window to another output
 bindsym $mod+Shift+Ctrl+Left move container to output left
 bindsym $mod+Shift+Ctrl+Down move container to output down
 bindsym $mod+Shift+Ctrl+Up move container to output up
 bindsym $mod+Shift+Ctrl+Right move container to output right
 
-bindsym $mod+s scratchpad show
-
-# Audio and brightness
+# 12. Audio & brightness
 bindsym XF86AudioLowerVolume exec pamixer -d 5
 bindsym XF86AudioRaiseVolume exec pamixer -i 5
 bindsym XF86AudioMute exec pamixer -t
@@ -169,7 +171,7 @@ bindsym Alt+XF86MonBrightnessUp exec ~/.local/bin/brightness-control.sh set '1%+
 
 
 
-# Resize mode and direct resize keys
+# 07. Window resizing
 mode "resize" {
     bindsym j resize shrink width 4px
     bindsym k resize grow height 4px
@@ -196,17 +198,22 @@ bindsym $mod+Alt+equal resize shrink width 5 px
 bindsym $mod+Ctrl+minus resize grow width 30 px
 bindsym $mod+Ctrl+equal resize shrink width 30 px
 
-# Scratchpad, workspaces, and outputs
+# 06. Scratchpad management
+bindsym $mod+s scratchpad show
 bindsym $mod+Alt+s move scratchpad
+
+# 05. Workspace management
 bindsym $mod+Tab workspace next
 bindsym $mod+Shift+Tab workspace prev
 bindsym $mod+Ctrl+Tab workspace back_and_forth
 
 bindsym Alt+Tab focus next
 bindsym Alt+Shift+Tab focus prev
+# 08. Monitor management: focus another output
 bindsym Ctrl+Alt+Tab focus output next
 bindsym Ctrl+Alt+Shift+Tab focus output prev
 
+# 14. Mouse controls
 bindsym --whole-window $mod+button1 move
 bindsym --whole-window $mod+button3 resize
 bindsym $mod+button4 workspace prev
@@ -245,6 +252,7 @@ bindsym $mod+Shift+$alt+8 move container to workspace $ws8
 bindsym $mod+Shift+$alt+9 move container to workspace $ws9
 bindsym $mod+Shift+$alt+0 move container to workspace $ws10
 
+# 08. Monitor management: move workspace to another output
 bindsym $mod+Shift+$alt+Left move workspace to output left
 bindsym $mod+Shift+$alt+Down move workspace to output down
 bindsym $mod+Shift+$alt+Up move workspace to output up
