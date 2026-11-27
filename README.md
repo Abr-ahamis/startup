@@ -46,14 +46,43 @@ Arch setup [here](https://protonvpn.com/support/linux-vpn-arch).
 
 ## Sway status refresh
 
-The i3blocks bar keeps its existing block layout. CPU, RAM, and network speed
-refresh every 0.7 seconds through a Sway-only signal timer because i3blocks
-accepts whole-second intervals only. Wi-Fi, interface, and IP blocks refresh
-when NetworkManager reports a change; Bluetooth refreshes on BlueZ D-Bus
-signals; battery refreshes on kernel power-supply events. Network changes also
-invalidate the public IP cache. Sway config reloads run `startup-session.sh`,
-which signals the blocks to reread their current state. Slower changing values
-such as disk usage, updates, and date/time retain slower intervals. The event
-workers exit when their Sway session ends and do not run in other desktops.
+The existing i3blocks layout uses two Sway-only user services. The event
+monitor listens to NetworkManager, BlueZ D-Bus, and kernel power-supply events;
+it sends only the matching block signal (13, 14, or 15), suppresses repeated
+same-state signals for 200 ms, and restarts failed event streams with backoff.
+Network state changes invalidate the cached public IP. Interface and Wi-Fi
+blocks keep a five-second fallback interval in case an event source is
+unavailable.
+
+The separate metrics service sends signal 12 to CPU, RAM, and network-speed
+blocks once per second by default. Set `STARTUP_METRICS_INTERVAL=0.7` before
+starting Sway to use the optional 0.7-second interval. The event monitor does
+not poll; the metrics service samples only because those values require it.
+Sway startup imports the current `SWAYSOCK` into the user manager and restarts
+both services with that socket. They are not enabled globally and stop when
+their Sway IPC stream ends.
+
+Run the installer to deploy the scripts and units. From a Sway session, check
+them with:
+
+```sh
+systemctl --user status neo-system-events.service neo-system-metrics.service
+journalctl --user -u neo-system-events.service -u neo-system-metrics.service -f
+systemctl --user show neo-system-events.service neo-system-metrics.service -p MemoryCurrent -p CPUUsageNSec
+systemd-cgtop -m
+```
+
+To stop them for the current session, run:
+
+```sh
+systemctl --user stop neo-system-events.service neo-system-metrics.service
+```
+
+The repository's mocked tests validate event routing and listener recovery.
+CPU and RAM use on the target laptop still needs to be measured after
+installation; no resource figures are inferred from the script design.
+Use each unit's `MemoryCurrent` for cgroup memory and `CPUUsageNSec` deltas for
+CPU time; `systemd-cgtop -m` shows the live unit cgroups. Summed process RSS
+can count shared libraries more than once.
 
 ## Guides

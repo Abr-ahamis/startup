@@ -1,0 +1,16 @@
+[Unit]
+Description=NEO Sway device status event monitor
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+CPUAccounting=yes
+MemoryAccounting=yes
+ExecStart=%h/.local/bin/monitor-status-events.sh
+Restart=on-failure
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=5
+

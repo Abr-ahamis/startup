@@ -3,7 +3,9 @@
 NEO Battery Monitor reads Linux power-supply data from sysfs, listens for
 charger changes with libudev, sends desktop notifications, and provides a
 one-shot status line for the existing i3blocks battery block. It does not
-replace the Sway bar's `i3blocks` status command.
+replace the Sway bar's `i3blocks` status command. When libudev is available it
+blocks for power-supply events with no periodic wakeups; one-second sampling
+is only the fallback when udev monitoring cannot be opened.
 
 ## Installer support
 

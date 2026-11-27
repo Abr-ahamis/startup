@@ -80,6 +80,12 @@ build_install_battery_monitor() {
   ok_indented 'NEO Battery Monitor compiled and installed; it starts only inside Sway.'
 }
 
+restore_battery_monitor_execute_permission() {
+  local binary="$TARGET_HOME/.local/bin/neo-battery-monitor"
+  [[ -f "$binary" ]] || return 0
+  run_as_root chmod 755 -- "$binary"
+}
+
 configure_backlight_access() {
   local rule_file="/etc/udev/rules.d/90-startup-backlight.rules"
   local sudoers_file="/etc/sudoers.d/startup-brightness"
@@ -261,6 +267,29 @@ copy_tree_with_backup() {
   record_verification "$label" OK "source=$src destination=$dest entries=$destination_count"
   printf '  %s[ OK ]%s verified %s: %s managed entries at %s\n' "$SETUP_COLOR_OK" "$SETUP_COLOR_RST" "$label" "$destination_count" "$dest"
   [[ "$announce" == "0" ]] || ok "$label installed"
+}
+
+install_status_monitor_units() {
+  local source_dir="$SCRIPT_DIR/sway/.config/systemd/user"
+  local target_dir="$TARGET_HOME/.config/systemd/user"
+  local backup_dir="$SETUP_BACKUP_DIR/files/.config/systemd/user"
+  local unit source target
+  local -a units=(neo-system-events.service neo-system-metrics.service)
+
+  validate_managed_tree "$source_dir" 'User systemd status monitor units' || return 1
+  run_as_root install -d -o "$TARGET_USER" -g "$TARGET_GROUP" -m 755 "$target_dir" || return 1
+  for unit in "${units[@]}"; do
+    source="$source_dir/$unit"
+    target="$target_dir/$unit"
+    [[ -f "$source" ]] || { required_failure "Status monitor unit is missing: $source"; return 1; }
+    [[ ! -L "$target" ]] || { required_failure "Refusing to replace a symlinked user unit: $target"; return 1; }
+    if [[ -e "$target" ]] && ! cmp -s -- "$source" "$target"; then
+      run_as_root install -d -m 700 "$backup_dir" || return 1
+      run_as_root cp -a -- "$target" "$backup_dir/$unit" || return 1
+    fi
+    run_as_root install -o "$TARGET_USER" -g "$TARGET_GROUP" -m 644 -- "$source" "$target" || return 1
+  done
+  record_verification 'Sway status monitor user units' OK "destination=$target_dir"
 }
 
 # Foot 1.21 (Debian 13) uses the single [colors] section, while newer releases
@@ -549,7 +578,7 @@ run_config_files() {
   [[ -d "$SCRIPT_DIR/sway" ]] || { warn "sway resource directory is missing; skipping configuration."; return 0; }
   fix_project_script_permissions "$SCRIPT_DIR"
 
-  local failed=0 target
+  local failed=0 target battery_monitor_built=0
   if prepare_foot_config_source; then
     copy_tree_with_backup "$FOOT_CONFIG_SOURCE" "$TARGET_HOME/.config/foot" "Foot configuration" 0 || failed=1
   else
@@ -559,12 +588,17 @@ run_config_files() {
   copy_tree_with_backup "$SCRIPT_DIR/sway/.config/sway" "$TARGET_HOME/.config/sway" "Sway configuration" 0 || failed=1
   copy_tree_with_backup "$SCRIPT_DIR/sway/.config/flameshot" "$TARGET_HOME/.config/flameshot" "Flameshot configuration" 0 || failed=1
   copy_tree_with_backup "$SCRIPT_DIR/sway/.config/wofi" "$TARGET_HOME/.config/wofi" "Wofi configuration" 0 || failed=1
+  install_status_monitor_units || failed=1
   (( failed == 0 )) && ok_indented 'Copied .config files' || warn "Some .config resources were not copied; existing files were preserved."
   copy_tree_with_backup "$SCRIPT_DIR/sway/.local/bin" "$TARGET_HOME/.local/bin" "User commands" 0 || failed=1
   configure_backlight_access || warn 'Brightness device access could not be configured; brightness changes may need administrator setup.'
   configure_gdm_logout_access || warn 'Password-free Sway-to-GDM logout could not be configured.'
   (( failed == 0 )) && ok_indented 'Copied .local/bin files' || warn "Some user commands were not copied."
-  build_install_battery_monitor || failed=1
+  if build_install_battery_monitor; then
+    battery_monitor_built=1
+  else
+    failed=1
+  fi
   if [[ -x "$TARGET_HOME/.local/bin/setup-neovim.sh" ]]; then
     if run_as_target env HOME="$TARGET_HOME" PATH="$TARGET_HOME/.local/bin:$PATH" "$TARGET_HOME/.local/bin/setup-neovim.sh" >>"$SETUP_LOG_FILE" 2>&1; then
       ok_indented 'Neovim version checked and LazyVim configuration prepared'
@@ -604,6 +638,9 @@ run_config_files() {
     run_as_root chown -R "$TARGET_USER:$TARGET_GROUP" "$target" || warn "Could not fix ownership under $target"
     fix_tree_permissions "$target" 644 || warn "Could not fix permissions under $target"
   done
+  if (( battery_monitor_built )); then
+    restore_battery_monitor_execute_permission || failed=1
+  fi
   verify_i3blocks_runtime || failed=1
   install_shell_configuration || warn 'Could not install shell configuration in .bashrc and .zshrc.'
   (( failed == 0 ))

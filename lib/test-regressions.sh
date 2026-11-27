@@ -307,14 +307,14 @@ fi
 for resource in foot i3blocks sway flameshot wofi startup; do
   [[ -d "$SCRIPT_DIR/sway/.config/$resource" ]] || fail "missing managed resource: sway/.config/$resource"
 done
-if grep -q 'sway/.config/systemd' "$SCRIPT_DIR/lib/50-config-files.sh"; then
-  fail 'configuration deployment must not require an empty systemd source directory'
-fi
+grep -q 'install_status_monitor_units' "$SCRIPT_DIR/lib/50-config-files.sh" || fail 'status monitor units are not deployed individually'
 [[ -d "$SCRIPT_DIR/battery-monitor/src" && -f "$SCRIPT_DIR/battery-monitor/CMakeLists.txt" ]] || fail 'C++ battery monitor project is missing its build files'
 [[ -x "$SCRIPT_DIR/sway/.local/bin/sway-battery-monitor.sh" ]] || fail 'Sway-only battery monitor launcher is missing or not executable'
 [[ ! -e "$SCRIPT_DIR/sway/.config/systemd/user/neo-battery-monitor.service" ]] || fail 'battery monitor must not be enabled as a default user service'
 [[ ! -e "$SCRIPT_DIR/sway/.config/systemd/user/battery-monitor.service" ]] || fail 'legacy battery monitor service is still shipped'
 [[ ! -e "$SCRIPT_DIR/sway/.local/bin/battery-monitor.sh" ]] || fail 'legacy battery monitor script is still shipped'
+grep -q 'neo-battery-monitor' "$SCRIPT_DIR/sway/.config/i3blocks/scripts/bar/battery.sh" && grep -q -- '--status' "$SCRIPT_DIR/sway/.config/i3blocks/scripts/bar/battery.sh" || fail 'battery i3blocks block must use the C++ status fast path when installed'
+grep -q '/sys/class/power_supply' "$SCRIPT_DIR/sway/.config/i3blocks/scripts/bar/battery.sh" || fail 'battery i3blocks block must retain its sysfs fallback'
 grep -q 'build_install_battery_monitor' "$SCRIPT_DIR/lib/50-config-files.sh" || fail 'configuration stage does not build the C++ battery monitor'
 grep -q 'sway-battery-monitor.sh' "$SCRIPT_DIR/sway/.local/bin/startup-session.sh" || fail 'Sway session does not start the battery monitor launcher'
 grep -q 'SWAYSOCK' "$SCRIPT_DIR/sway/.local/bin/sway-battery-monitor.sh" || fail 'battery monitor launcher is not gated on Sway'
@@ -326,12 +326,52 @@ if grep -q 'swaymsg -t get_tree' "$SCRIPT_DIR/sway/.local/bin/wofi-popup.sh"; th
 fi
 grep -q 'i3blocks_public_ip_' "$SCRIPT_DIR/sway/.config/i3blocks/scripts/bar/ip.sh" && grep -q '< 300' "$SCRIPT_DIR/sway/.config/i3blocks/scripts/bar/ip.sh" || fail 'i3blocks public IP request must use a five-minute cache'
 [[ -x "$SCRIPT_DIR/sway/.local/bin/refresh-fast-status.sh" && -x "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" ]] || fail 'Sway status refresh helpers must be executable'
-grep -q 'sleep 0.7' "$SCRIPT_DIR/sway/.local/bin/refresh-fast-status.sh" && grep -q -- '-RTMIN+12' "$SCRIPT_DIR/sway/.local/bin/refresh-fast-status.sh" || fail 'CPU, RAM, and network speed must refresh every 0.7 seconds'
-grep -q 'nmcli monitor' "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" && grep -q 'dbus-monitor --system' "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" && grep -q 'udevadm monitor --kernel --subsystem-match=power_supply' "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" || fail 'network, Bluetooth, and battery blocks must refresh on system events'
-grep -q 'for signal in {10..19}' "$SCRIPT_DIR/sway/.local/bin/startup-session.sh" || fail 'Sway session start/reload must refresh all i3blocks status signals'
-for block in network_speed cpu ram ip interface wifi_adapter_1 wifi_adapter_2 bluetooth battery; do
-  grep -A7 "^\[$block\]$" "$SCRIPT_DIR/sway/.config/i3blocks/config" | grep -qx 'interval=once' || fail "$block must wait for its configured event or signal"
+grep -q 'STARTUP_METRICS_INTERVAL:-1' "$SCRIPT_DIR/sway/.local/bin/refresh-fast-status.sh" && grep -q -- '-RTMIN+12' "$SCRIPT_DIR/sway/.local/bin/refresh-fast-status.sh" || fail 'metrics refresher must default to one second and send signal 12'
+grep -q 'nmcli monitor' "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" && grep -q 'dbus-monitor --system' "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" && grep -q 'udevadm monitor --kernel --udev --subsystem-match=power_supply' "$SCRIPT_DIR/sway/.local/bin/monitor-status-events.sh" || fail 'network, Bluetooth, and battery blocks must refresh on system events'
+grep -q 'stop_legacy_status_helpers' "$SCRIPT_DIR/sway/.local/bin/startup-session.sh" && \
+  grep -q 'systemctl --user start neo-system-events.service neo-system-metrics.service' "$SCRIPT_DIR/sway/.local/bin/startup-session.sh" || \
+  fail 'Sway startup does not replace legacy helpers with the managed status services'
+for spec in 'network_speed:12' 'cpu:12' 'ram:12' 'ip:13' 'interface:13' 'wifi_adapter_1:13' 'wifi_adapter_2:13' 'bluetooth:14' 'battery:15'; do
+  block="${spec%%:*}" signal="${spec#*:}"
+  grep -A8 "^\[$block\]$" "$SCRIPT_DIR/sway/.config/i3blocks/config" | grep -qx "signal=$signal" || fail "$block is missing i3blocks signal $signal"
 done
+for block in network_speed cpu ram; do
+  grep -A8 "^\[$block\]$" "$SCRIPT_DIR/sway/.config/i3blocks/config" | grep -qx 'interval=once' || fail "$block must refresh only on metrics signal 12"
+done
+for block in interface wifi_adapter_1 wifi_adapter_2 bluetooth; do
+  grep -A8 "^\[$block\]$" "$SCRIPT_DIR/sway/.config/i3blocks/config" | grep -qx 'interval=5' || fail "$block must retain the five-second fallback refresh"
+done
+[[ -f "$SCRIPT_DIR/sway/.config/systemd/user/neo-system-events.service" && -f "$SCRIPT_DIR/sway/.config/systemd/user/neo-system-metrics.service" ]] || fail 'systemd user service units are missing'
+bash "$SCRIPT_DIR/lib/test-status-monitor.sh" || fail 'status event unit tests failed'
+
+(
+  unit_test_home="$grub_test_tmp/status-unit-home"
+  TARGET_HOME="$unit_test_home"
+  TARGET_USER="$(id -un)"
+  TARGET_GROUP="$(id -gn)"
+  SETUP_BACKUP_DIR="$grub_test_tmp/status-unit-backups"
+  SETUP_RUNTIME_DIR="$grub_test_tmp/status-unit-runtime"
+  mkdir -p "$TARGET_HOME/.config/systemd/user" "$SETUP_RUNTIME_DIR"
+  printf '%s\n' 'user customization' >"$TARGET_HOME/.config/systemd/user/other.service"
+  printf '%s\n' 'old monitor unit' >"$TARGET_HOME/.config/systemd/user/neo-system-events.service"
+  record_verification() { :; }
+  install_status_monitor_units || exit 1
+  cmp -s "$SCRIPT_DIR/sway/.config/systemd/user/neo-system-events.service" \
+    "$TARGET_HOME/.config/systemd/user/neo-system-events.service" || exit 1
+  cmp -s "$SCRIPT_DIR/sway/.config/systemd/user/neo-system-metrics.service" \
+    "$TARGET_HOME/.config/systemd/user/neo-system-metrics.service" || exit 1
+  grep -qx 'user customization' "$TARGET_HOME/.config/systemd/user/other.service" || exit 1
+  grep -qx 'old monitor unit' "$SETUP_BACKUP_DIR/files/.config/systemd/user/neo-system-events.service" || exit 1
+) || fail 'status units did not deploy safely, preserve unrelated units, and back up replacements'
+
+(
+  TARGET_HOME="$grub_test_tmp/battery-permission-home"
+  mkdir -p "$TARGET_HOME/.local/bin"
+  printf '%s\n' 'fixture binary' >"$TARGET_HOME/.local/bin/neo-battery-monitor"
+  chmod 644 "$TARGET_HOME/.local/bin/neo-battery-monitor"
+  restore_battery_monitor_execute_permission || exit 1
+  [[ -x "$TARGET_HOME/.local/bin/neo-battery-monitor" ]]
+) || fail 'battery monitor execute permission was not restored after managed file permissions'
 
 # Legacy files are backed up and removed without touching the new service.
 migration_home="$grub_test_tmp/migration-home"

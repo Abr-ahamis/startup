@@ -59,15 +59,7 @@ fi
 # =========================
 # Color Logic
 # =========================
-if (( pct >= 85 )); then
-  color="$CRITICAL"
-elif (( pct >= 75 )); then
-  color="$WARNING"
-elif (( pct >= 40 )); then
-  color="$ATTENTION"
-else
-  color="$ACCENT"
-fi
+color="$(percentage_color "$pct")"
 
 # =========================
 # Output

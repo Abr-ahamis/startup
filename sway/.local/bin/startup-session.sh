@@ -30,6 +30,45 @@ start_script() {
   pgrep -u "$uid" -f -- "$script" >/dev/null 2>&1 || "$script" >/dev/null 2>&1 &
 }
 
+stop_legacy_status_helpers() {
+  local helper pid cmdline active attempt process fd_target lock_file
+  local -a stale_pids=()
+  lock_file="$runtime/startup-status-events-$uid.lock"
+  for helper in monitor-status-events.sh refresh-fast-status.sh; do
+    while read -r pid; do
+      [[ -r "/proc/$pid/cmdline" ]] || continue
+      cmdline="$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)"
+      [[ "$cmdline" == *"$home/.local/bin/$helper"* ]] || continue
+      stale_pids+=("$pid")
+    done < <(pgrep -u "$uid" -f -- "$home/.local/bin/$helper" 2>/dev/null || true)
+  done
+  for pid in "${stale_pids[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done
+  for attempt in {1..40}; do
+    active=0
+    for pid in "${stale_pids[@]}"; do
+      kill -0 "$pid" 2>/dev/null && active=1
+    done
+    (( active == 0 )) && break
+    sleep 0.05
+  done
+
+  # Older helper copies let nmcli/dbus-monitor/udevadm inherit the flock file
+  # descriptor. Clean up only known monitor children that still hold this
+  # exact lock, so their orphaned streams cannot block the managed unit.
+  for process in nmcli dbus-monitor udevadm swaymsg sleep pkill; do
+    while read -r pid; do
+      fd_target="$(readlink "/proc/$pid/fd/9" 2>/dev/null || true)"
+      [[ "$fd_target" == "$lock_file" ]] || continue
+      kill -TERM "$pid" 2>/dev/null || true
+    done < <(pgrep -u "$uid" -x "$process" 2>/dev/null || true)
+  done
+  for attempt in {1..40}; do
+    flock -n "$lock_file" true 2>/dev/null && return 0
+    sleep 0.05
+  done
+  return 1
+}
+
 start_opacity_watcher() {
   local pid cmdline killed_legacy=0
   [[ "${STARTUP_SWAY_PREVIEW:-0}" != 1 && -n "${SWAYSOCK:-}" ]] || return 0
@@ -70,8 +109,8 @@ disable_gammastep_autostart() {
   done
 }
 
-command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment --systemd DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway || true
-command -v systemctl >/dev/null 2>&1 && systemctl --user import-environment DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR WAYLAND_DISPLAY XDG_CURRENT_DESKTOP || true
+command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment --systemd DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway || true
+command -v systemctl >/dev/null 2>&1 && systemctl --user import-environment DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP STARTUP_METRICS_INTERVAL || true
 
 disable_gammastep_autostart
 
@@ -93,19 +132,18 @@ start_process dex dex --autostart --environment sway
 start_opacity_watcher
 if [[ -n "${SWAYSOCK:-}" && "${STARTUP_SWAY_PREVIEW:-0}" != 1 ]]; then
   start_script "$home/.local/bin/sway-battery-monitor.sh"
-  start_script "$home/.local/bin/refresh-fast-status.sh"
-  start_script "$home/.local/bin/monitor-status-events.sh"
-
-  # Force every block to reread its state after a Sway config reload. i3blocks
-  # starts blocks with interval=once immediately too; these signals cover
-  # sessions where its status child starts just after this hook.
-  for _attempt in {1..10}; do
-    pgrep -u "$uid" -x i3blocks >/dev/null 2>&1 && break
-    sleep 0.1
-  done
-  for signal in {10..19}; do
-    pkill "-RTMIN+$signal" -u "$uid" -x i3blocks 2>/dev/null || true
-  done
+  if command -v systemctl >/dev/null 2>&1; then
+    if [[ "$(systemctl --user show --property=LoadState --value neo-system-events.service 2>/dev/null || true)" == not-found ]]; then
+      systemctl --user daemon-reload >/dev/null 2>&1 || true
+    fi
+    systemctl --user stop neo-system-events.service neo-system-metrics.service >/dev/null 2>&1 || true
+    if stop_legacy_status_helpers; then
+      systemctl --user start neo-system-events.service neo-system-metrics.service >/dev/null 2>&1 || \
+        printf '%s\n' 'NEO status monitor services could not be started; run systemctl --user status neo-system-events neo-system-metrics.'
+    else
+      printf '%s\n' 'An old NEO status helper did not stop; check the Sway session log before restarting the monitor services.'
+    fi
+  fi
 fi
 
 if command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then

@@ -275,7 +275,10 @@ int runMonitor() {
             pollfd descriptor{};
             descriptor.fd = monitorFd;
             descriptor.events = POLLIN;
-            const int result = poll(&descriptor, 1, 1000);
+            // A working power_supply udev stream is the event source. Block
+            // until it reports a change; polling the battery once per second
+            // here adds wakeups without improving transition notifications.
+            const int result = poll(&descriptor, 1, -1);
             if (result < 0 && errno != EINTR) {
                 std::cerr << "battery monitor: udev poll failed; "
                              "using one-second polling\n";
