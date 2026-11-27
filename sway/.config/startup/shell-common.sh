@@ -77,6 +77,21 @@ case $- in
 esac
 
 if [ "$_startup_interactive" -eq 1 ] && _startup_terminal_allowed; then
+  # Show a small welcome only in Foot. TERM is set by Foot itself and avoids
+  # changing the greeting in other terminals or nested non-Foot shells.
+  _startup_parent_comm=$(ps -o comm= -p "${PPID:-0}" 2>/dev/null || true)
+  _startup_parent_comm=${_startup_parent_comm##*/}
+  case "${TERM:-}:${_startup_parent_comm}" in
+    foot:*|foot-*:*|*:foot|*:foot-*)
+      if [ "${_startup_foot_welcome_shown:-0}" != 1 ]; then
+        printf '\n\033[1;38;2;166;227;161mWELCOME BACK!\033[0m\n'
+        printf '\033[38;2;186;194;222mYour Linux environment is ready.\033[0m\n\n'
+        _startup_foot_welcome_shown=1
+        export _startup_foot_welcome_shown
+      fi
+      ;;
+  esac
+
   if [ -n "${ZSH_VERSION:-}" ]; then
     [ -r "$_startup_dir/prompt.zsh" ] && . "$_startup_dir/prompt.zsh"
     for _startup_zsh_suggest in \
@@ -103,4 +118,4 @@ if [ "$_startup_interactive" -eq 1 ] && _startup_terminal_allowed; then
   fi
 fi
 
-unset _startup_interactive _startup_p _startup_i _startup_c _startup_zsh_suggest 2>/dev/null || true
+unset _startup_interactive _startup_p _startup_i _startup_c _startup_parent_comm _startup_zsh_suggest 2>/dev/null || true

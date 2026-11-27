@@ -22,16 +22,16 @@ echo "[+] Using profile: $PROFILE"
 gsettings set "$PROFILE_PATH" use-theme-colors false || exit 0
 
 # GNOME Terminal profile colors
-gsettings set "$PROFILE_PATH" foreground-color '#FFFFFF' || true
-gsettings set "$PROFILE_PATH" background-color '#2E3436' || true
-gsettings set "$PROFILE_PATH" bold-color '#FF3030' || true
-gsettings set "$PROFILE_PATH" cursor-foreground-color '#FFFFFF' || true
-gsettings set "$PROFILE_PATH" cursor-background-color '#000000' || true
-gsettings set "$PROFILE_PATH" highlight-foreground-color '#000000' || true
-gsettings set "$PROFILE_PATH" highlight-background-color '#FCFF00' || true
+gsettings set "$PROFILE_PATH" foreground-color '#CDD6F4' || true
+gsettings set "$PROFILE_PATH" background-color '#1E1E2E' || true
+gsettings set "$PROFILE_PATH" bold-color '#F5E0DC' || true
+gsettings set "$PROFILE_PATH" cursor-foreground-color '#1E1E2E' || true
+gsettings set "$PROFILE_PATH" cursor-background-color '#F5E0DC' || true
+gsettings set "$PROFILE_PATH" highlight-foreground-color '#F5E0DC' || true
+gsettings set "$PROFILE_PATH" highlight-background-color '#45475A' || true
 
 gsettings set "$PROFILE_PATH" palette \
-"['#2E3436', '#FF3030', '#00FF00', '#FFFF00', '#3465A4', '#AD7FA8', '#00FFFF', '#FFFFFF', '#555753', '#FF3030', '#00FF00', '#FFFF00', '#729FCF', '#D3A0D3', '#34E2E2', '#FFFFFF']" || true
+"['#313244', '#F38BA8', '#A6E3A1', '#F9E2AF', '#89B4FA', '#CBA6F7', '#94E2D5', '#BAC2DE', '#6C7086', '#F38BA8', '#A6E3A1', '#F9E2AF', '#89B4FA', '#CBA6F7', '#94E2D5', '#A6ADC8']" || true
 
 # Enable transparency
 gsettings set "$PROFILE_PATH" use-transparent-background true || true
