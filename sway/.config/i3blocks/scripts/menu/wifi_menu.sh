@@ -174,14 +174,21 @@ while true; do
   KNOWN="$(connection_profile_for_ssid "$SSID" || true)"
   if [[ -n "$KNOWN" ]]; then
     printf '%b[+] Saved profile: %s%b\n' "$C_OK" "$KNOWN" "$C_RESET"
-    if nmcli --wait 30 connection up "$KNOWN" ifname "$IFACE"; then CONNECTED=1; else CONNECTED=0; fi
+    # A saved profile may be bound to an older interface. Set its binding to
+    # the interface selected in this menu before activating it.
+    if nmcli connection modify "$KNOWN" connection.interface-name "$IFACE" \
+      && nmcli --wait 0 connection up "$KNOWN" ifname "$IFACE"; then
+      CONNECTED=1
+    else
+      CONNECTED=0
+    fi
   elif [[ -z "$SEC" || "$SEC" == -- ]]; then
-    if nmcli --wait 30 device wifi connect "$SSID" ifname "$IFACE"; then CONNECTED=1; else CONNECTED=0; fi
+    if nmcli --wait 0 device wifi connect "$SSID" ifname "$IFACE"; then CONNECTED=1; else CONNECTED=0; fi
   else
     printf '%b[!] Password required%b\n' "$C_WARN" "$C_RESET"
     read -rsp 'Password: ' PASS || exit 0
     printf '\n'
-    if nmcli --wait 30 device wifi connect "$SSID" ifname "$IFACE" password "$PASS"; then CONNECTED=1; else CONNECTED=0; fi
+    if nmcli --wait 0 device wifi connect "$SSID" ifname "$IFACE" password "$PASS"; then CONNECTED=1; else CONNECTED=0; fi
     PASS=''
   fi
 
