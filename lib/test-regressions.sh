@@ -400,6 +400,11 @@ if grep -q '^\[colors\]$' "$SCRIPT_DIR/sway/.config/foot/foot.ini"; then
 fi
 grep -q '^bindsym Ctrl+Alt+Delete exec \$close_all$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Ctrl+Alt+Delete must invoke the close-all-windows helper'
 grep -q '"Ctrl + Alt + Delete|Close all application windows"' "$SCRIPT_DIR/sway/.config/sway/scripts/key-help-wofi.sh" || fail 'key help does not describe close-all behavior'
+grep -q '^for_window \[app_id="\.\*"\] floating enable, sticky enable$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'all Wayland application windows must be floating and sticky'
+grep -q '^for_window \[class="\.\*"\] floating enable, sticky enable$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'all XWayland application windows must be floating and sticky'
+grep -q "^exec_always swaymsg '\\[app_id=\"\\.\\*\"\\] floating enable, sticky enable'$" "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Sway reload must apply floating and sticky to open Wayland application windows'
+grep -q "^exec_always swaymsg '\\[class=\"\\.\\*\"\\] floating enable, sticky enable'$" "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Sway reload must apply floating and sticky to open XWayland application windows'
+grep -q '^bindsym \$mod+o floating toggle, sticky toggle$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Super+O must keep toggling floating and sticky'
 grep -q '^bindsym \$mod+Ctrl+l exec ~/.local/bin/lock-screen.sh$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Super+Ctrl+L must invoke the lock helper'
 grep -q '^bindsym \$mod+Alt+Return exec \$term2$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Super+Alt+Enter must launch the secondary terminal'
 grep -q '^bindsym \$mod+Shift+f exec \$filemanager$' "$SCRIPT_DIR/sway/.config/sway/config" || fail 'Super+Shift+F must launch the file manager'

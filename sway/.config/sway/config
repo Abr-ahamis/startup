@@ -69,6 +69,14 @@ for_window [app_id="wofi"] floating enable
 for_window [app_id="wofi"] move position center
 for_window [app_id="wofi"] sticky enable
 
+# ALL APPLICATIONS: FLOATING + STICKY
+for_window [app_id=".*"] floating enable, sticky enable
+for_window [class=".*"] floating enable, sticky enable
+
+# APPLY TO WINDOWS ALREADY OPEN WHEN SWAY RELOADS
+exec_always swaymsg '[app_id=".*"] floating enable, sticky enable'
+exec_always swaymsg '[class=".*"] floating enable, sticky enable'
+
 # ---------------------------
 # NEO SWAY KEYBINDINGS
 # 01. Main Menu & Applications
